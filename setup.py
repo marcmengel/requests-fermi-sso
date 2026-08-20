@@ -13,7 +13,7 @@ long_description = (here / "README.md").read_text(encoding="utf-8")
 setup(
     name = "requests-fermi_sso",
     py_modules=["requests_fermi_sso"],
-    version = "0.0.1",
+    version = "0.0.2",
     long_description_content_type="text/markdown",
     author= "Marc Mengel", 
     author_email="mengel@fnal.gov",

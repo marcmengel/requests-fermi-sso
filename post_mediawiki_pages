@@ -6,7 +6,7 @@ import sys
 import getpass
 from requests_fermi_sso import FermiSSOSession
 
-debug=True
+debug=False
 if debug:
     # =-=-=- debug logging =-=-=-=-=
     import http
@@ -42,8 +42,6 @@ def post_mw(sess, mw_url, page_file_name):
     resp = sess.get(gurl)
     resp.raise_for_status()
 
-    print(f"{resp.text=}")
-     
     edittoken = ""
     m = re.search(etre, resp.text)
     if m:
@@ -83,7 +81,6 @@ def post_mw(sess, mw_url, page_file_name):
     resp.raise_for_status()
 
 def get_login():
-    print("username: ", end="")
     user =  getpass.getpass(prompt="username: ")
     passwd = getpass.getpass(prompt="password: ")
     return user, passwd
@@ -102,4 +99,7 @@ if __name__ == '__main__':
     sess.get(f"{dest}/wiki/Special:UserLogin")
 
     for f in sys.argv[2:]:
+        print(f"Uploading page {title} ...")
         post_mw( sess, dest, f )
+
+    print(f"Uploads complete.")

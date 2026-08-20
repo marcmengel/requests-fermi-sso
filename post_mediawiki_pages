@@ -1,0 +1,105 @@
+#!/usr/bin/env python
+
+import datetime
+import re
+import sys
+import getpass
+from requests_fermi_sso import FermiSSOSession
+
+debug=True
+if debug:
+    # =-=-=- debug logging =-=-=-=-=
+    import http
+    import logging
+    import requests
+
+    http.client.HTTPConnection.debuglevel = 1
+
+    logging.basicConfig()
+    logging.getLogger().setLevel(logging.DEBUG)
+    requests_log = logging.getLogger("requests.packages.urllib3")
+    requests_log.setLevel(logging.DEBUG)
+    requests_log.propagate = True
+    rfs_log = logging.getLogger("requests_fermi_sso")
+    rfs_log.setLevel(logging.DEBUG)
+    # =-=-=-=-=-=-=-=
+
+def post_mw(sess, mw_url, page_file_name):
+
+    title = page_file_name.replace('_',' ').replace('.mw','')
+    title_param = title.replace(' ', '+')
+    gurl = f"{mw_url}/w/index.php?title={title}&action=edit"
+    purl = f"{mw_url}/w/index.php?title={title}&action=submit"
+    etre = r'<input type="hidden" value="([^"]*)" name="wpEditToken">'
+    asre = r'<input type="hidden" value="([^"]*)" name="wpAutoSummary">'
+    
+    headers = { 
+      "content-type": 'multipart/form-data; boundary="----=-=-=-=-=-=-=-=-=-="',
+    }  
+
+    datestamp = int(datetime.datetime.now().strftime("%Y%m%d%H%M%S"))
+
+    resp = sess.get(gurl)
+    resp.raise_for_status()
+
+    print(f"{resp.text=}")
+     
+    edittoken = ""
+    m = re.search(etre, resp.text)
+    if m:
+        edittoken = m.group(1)
+
+    m = re.search(asre, resp.text)
+
+    wpautosummary = ""
+    if m:
+        wpautosummary = m.group(1)
+
+    with open(page_file_name, "r") as fin:
+        pagecontent = fin.read()
+    
+    form_data = {
+        "wpAutoSummary": wpautosummary,
+        "wpEdittime": datestamp,
+        "wpEditToken": edittoken,
+        "wpStarttime": datestamp,
+        "wpTextbox1": pagecontent,
+        "editRevId": 0,
+        "format": "text/x-wiki",
+        "model": "wikitext",
+        "mode": "text",
+        "oldid": 0,
+        "parentRevId": 0,
+        "wpAntispam": "",
+        "wpSave": "Save page",
+        "wpScrolltop": 0,
+        "wpSection": "",
+        "wpSummary": "migrated wiki page",
+        "wpUltimateParam": 1,
+        "wpUnicodeCheck": "ℳ𝒲♥𝓊𝓃𝒾𝒸ℴ𝒹ℯ",
+        "wpWatchthis": "",
+    }
+    resp = sess.post(purl, form_data)
+    resp.raise_for_status()
+
+def get_login():
+    print("username: ", end="")
+    user =  getpass.getpass(prompt="username: ")
+    passwd = getpass.getpass(prompt="password: ")
+    return user, passwd
+
+if __name__ == '__main__':
+
+    if len(sys.argv) < 3:
+        print(f"usage: {sys.argv[0]} https://media-wiki-url page_title_1.mw  page_title_2.mw  ...")
+        sys.exit(0)
+
+    user, passwd = get_login()
+
+    dest = sys.argv[1]
+
+    sess =  FermiSSOSession(userpass=f"{user}:{passwd}")
+    sess.get(f"{dest}/wiki/Special:UserLogin")
+
+    for f in sys.argv[2:]:
+        post_mw( sess, dest, f )
